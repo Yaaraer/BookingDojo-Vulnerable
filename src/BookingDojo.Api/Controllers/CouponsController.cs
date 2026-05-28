@@ -52,23 +52,25 @@ public class CouponsController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.Code))
             return BadRequest(new { message = "Coupon code is required" });
 
-        // VULNERABLE PATH (TOCTOU race condition)
-        // Time of Check: read the coupon and validate remaining uses.
-        var coupon = await _db.Coupons.FirstOrDefaultAsync(c => c.Code == request.Code);
-        if (coupon == null)
-            return NotFound(new { message = $"Coupon '{request.Code}' not found" });
+        int rowsAffected = await _db.Coupons
+        .Where(c => c.Code == request.Code && c.UsesCount < c.MaxUses)
+        .ExecuteUpdateAsync(s => s.SetProperty(c => c.UsesCount, c => c.UsesCount + 1));
 
-        if (coupon.UsesCount >= coupon.MaxUses)
+        if (rowsAffected == 0)
+        {
+            bool exists = await _db.Coupons.AnyAsync(c => c.Code == request.Code);
+            if (!exists)
+                return NotFound(new { message = $"Coupon '{request.Code}' not found" });
+
             return Conflict(new { message = "Coupon has already been fully redeemed" });
+        }
 
-        // Artificial delay widens the race window:
-        // two concurrent requests both pass the check above before either writes.
-        await Task.Delay(500);
+        var coupon = await _db.Coupons
+            .Where(c => c.Code == request.Code)
+            .Select(c => new { c.DiscountPercent })
+            .FirstAsync();
 
-        // Time of Use: a concurrent request may have already incremented this.
-        coupon.UsesCount++;
         await SetCartCoupon(request.Code, coupon.DiscountPercent);
-        await _db.SaveChangesAsync();
 
         return Ok(new { discountPercent = coupon.DiscountPercent, message = "Coupon applied" });
     }

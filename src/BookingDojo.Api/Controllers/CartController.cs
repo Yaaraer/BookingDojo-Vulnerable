@@ -62,7 +62,6 @@ public class CartController : ControllerBase
             CheckIn = DateTime.SpecifyKind(request.CheckIn, DateTimeKind.Utc),
             CheckOut = DateTime.SpecifyKind(request.CheckOut, DateTimeKind.Utc),
             CardLastFour = lastFour,
-            CardNumber = storedCardNumber,
             SpecialRequests = request.SpecialRequests,
         };
 
@@ -71,7 +70,7 @@ public class CartController : ControllerBase
 
         var nights = (int)(item.CheckOut - item.CheckIn).TotalDays;
         var totalPrice = hotel.PricePerNight * nights;
-        return Ok(new CartItemDto(item.Id, item.HotelId, hotel.Name, item.CheckIn, item.CheckOut, item.CardLastFour, item.CardNumber, item.SpecialRequests, totalPrice));
+        return Ok(new CartItemDto(item.Id, item.HotelId, hotel.Name, item.CheckIn, item.CheckOut, item.CardLastFour, item.SpecialRequests, totalPrice));
     }
 
     [HttpDelete("items/{id:int}")]
@@ -126,7 +125,7 @@ public class CartController : ControllerBase
         {
             var nights = (int)(i.CheckOut - i.CheckIn).TotalDays;
             var basePrice = i.Hotel.PricePerNight * nights;
-            return (i.HotelId, i.Hotel.Name, i.CheckIn, i.CheckOut, i.CardLastFour, i.CardNumber, i.SpecialRequests, BasePrice: basePrice);
+            return (i.HotelId, i.Hotel.Name, i.CheckIn, i.CheckOut, i.CardLastFour, i.SpecialRequests, BasePrice: basePrice);
         }).ToList();
 
         var bookings = snapshot.Select(i =>
@@ -142,7 +141,6 @@ public class CartController : ControllerBase
                 CheckIn = i.CheckIn,
                 CheckOut = i.CheckOut,
                 CardLastFour = i.CardLastFour,
-                CardNumber = i.CardNumber,
                 CreatedAt = DateTime.UtcNow,
                 SpecialRequests = i.SpecialRequests,
                 TotalPrice = Math.Round(totalPrice, 2),
@@ -157,7 +155,7 @@ public class CartController : ControllerBase
 
         var bookingDtos = bookings.Zip(snapshot, (b, s) =>
             new BookingDto(b.Id, b.UserId, Username, b.HotelId, s.Name,
-                b.CheckIn, b.CheckOut, b.CardLastFour, b.CardNumber, b.CardToken,
+                b.CheckIn, b.CheckOut, b.CardLastFour, b.CardToken,
                 b.SpecialRequests, b.TotalPrice, b.CreatedAt)
         ).ToList();
 
@@ -187,6 +185,6 @@ public class CartController : ControllerBase
         {
             var nights = (int)(i.CheckOut - i.CheckIn).TotalDays;
             var totalPrice = (i.Hotel?.PricePerNight ?? 0m) * nights;
-            return new CartItemDto(i.Id, i.HotelId, i.Hotel?.Name ?? "", i.CheckIn, i.CheckOut, i.CardLastFour, i.CardNumber, i.SpecialRequests, totalPrice);
+            return new CartItemDto(i.Id, i.HotelId, i.Hotel?.Name ?? "", i.CheckIn, i.CheckOut, i.CardLastFour, i.SpecialRequests, totalPrice);
         }).ToList(), cart.AppliedCouponCode, couponRate, cart.AppliedCouponCount);
 }

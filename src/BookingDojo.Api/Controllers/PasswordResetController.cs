@@ -58,25 +58,32 @@ public class PasswordResetController : ControllerBase
 
         var now = DateTime.UtcNow;
 
-        // VULNERABLE PATH (TOCTOU race condition)
-        // Time of Check: read and validate the token
-        var token = await _db.PasswordResetTokens
-            .Include(t => t.User)
-            .FirstOrDefaultAsync(t => t.Token == request.Token
-                                   && t.UsedAt == null
-                                   && t.ExpiresAt > now);
-
-        if (token == null)
+        // Atomic update: only update if token is valid, unused, and not expired
+        var tokenData = await _db.PasswordResetTokens
+            .Where(t => t.Token == request.Token && t.UsedAt == null && t.ExpiresAt > now)
+            .Select(t => new { t.Id, t.UserId })
+            .FirstOrDefaultAsync();
+    
+        if (tokenData == null)
             return BadRequest(new { message = "Invalid or expired reset token" });
-
-        // Race window — artificial delay lets concurrent requests both pass the check above
-        // before either writes. Both will mark the token used and set the password.
-        await Task.Delay(500);
-
-        // Time of Use: mark used and update password
-        token.UsedAt = DateTime.UtcNow;
-        token.User.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
-        await _db.SaveChangesAsync();
+    
+        // Update the token as used and set the password in a transaction
+        using var tx = await _db.Database.BeginTransactionAsync();
+    
+        // Mark token as used
+        await _db.PasswordResetTokens
+            .Where(t => t.Id == tokenData.Id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.UsedAt, t => DateTime.UtcNow));
+    
+        // Update the correct user's password
+        await _db.Users
+            .Where(u => u.Id == tokenData.UserId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(
+                u => u.PasswordHash,
+                u => BCrypt.Net.BCrypt.HashPassword(request.NewPassword)
+            ));
+    
+        await tx.CommitAsync();
 
         return Ok(new { message = "Password reset successfully" });
     }

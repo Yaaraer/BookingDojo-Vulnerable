@@ -10,6 +10,5 @@ public class CartItem
     public DateTime CheckIn { get; set; }
     public DateTime CheckOut { get; set; }
     public string CardLastFour { get; set; } = string.Empty;
-    public string? CardNumber { get; set; }
     public string SpecialRequests { get; set; } = string.Empty;
 }

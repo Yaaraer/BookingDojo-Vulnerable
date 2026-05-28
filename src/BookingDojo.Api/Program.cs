@@ -40,6 +40,10 @@ builder.Services.AddScoped<DataSeeder>();
 builder.Services.AddHttpClient("webhook", client =>
 {
     client.Timeout = TimeSpan.FromSeconds(10);
+})
+.ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+{
+    AllowAutoRedirect = false
 });
 
 // HttpClient for profile avatar URL fetch (Lab 13 — SSRF)
@@ -151,14 +155,14 @@ app.Use(async (ctx, next) =>
     try { await next(ctx); }
     catch (Exception ex)
     {
+        using var scope = app.Services.CreateScope();
+        var log = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        log.LogWarning(ex.Message);
         ctx.Response.StatusCode  = 500;
         ctx.Response.ContentType = "application/json";
         await ctx.Response.WriteAsJsonAsync(new
         {
-            error      = ex.Message,
-            type       = ex.GetType().FullName,
-            source     = ex.Source,
-            stackTrace = ex.StackTrace
+            error      = "An Error has occured",
         });
     }
 });

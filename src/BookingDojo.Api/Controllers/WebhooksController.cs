@@ -37,8 +37,9 @@ public class WebhooksController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> RegisterWebhook([FromBody] RegisterWebhookRequest request)
     {
-        if (!Uri.TryCreate(request.Url, UriKind.Absolute, out _))
-            return BadRequest(new { message = "Invalid URL format" });
+        var result = UrlSanitizer.Sanitize(request.Url);
+        if (!result.IsValid)
+            return BadRequest(new { message = result.Error });
 
         // VULNERABLE PATH — no URL validation, any URL is accepted (SSRF)
         var userId = Guid.Parse(User.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
@@ -69,8 +70,9 @@ public class WebhooksController : ControllerBase
     [HttpPost("test")]
     public async Task<IActionResult> TestWebhook([FromBody] WebhookTestRequest request)
     {
-        if (!Uri.TryCreate(request.Url, UriKind.Absolute, out _))
-            return BadRequest(new { message = "Invalid URL format" });
+        var result = UrlSanitizer.Sanitize(request.Url);
+        if (!result.IsValid)
+            return BadRequest(new { message = result.Error });
 
         // VULNERABLE PATH — no URL validation, any URL is fetched (SSRF)
         var (statusCode, body, error) = await PingUrl(request.Url);
